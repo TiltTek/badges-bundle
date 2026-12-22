@@ -1,8 +1,24 @@
 # Changelog
 
+[Français](CHANGELOG.fr.md)
+
 All notable changes to `tilttek/badges-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
+
+## 0.3.3-alpha - 2026-12-22
+
+### Changed
+
+- Requires `tilttek/badges` 0.4, the minor version published on 2026-12-15, and no earlier one.
+- The overview of a member's badges has a budget of queries in the tests: one for the awards, then one per criterion
+  that reads the activity. The development requirements take `phil/dev-tools` 0.9, which counts them.
+
+### Security
+
+- Refuses `twig/twig` before 3.32.1 when installed: the security release of Twig of 2026-12-21 fixes the advisories on
+  the earlier versions, which are no longer accepted. The advisories fixed: `CVE-2026-156287` (high), `CVE-2026-156288`,
+  `CVE-2026-156285` and `CVE-2026-156286`.
 
 ## 0.3.2-alpha - 2026-11-25
 
