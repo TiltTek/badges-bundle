@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=39bfea84929d1815238c227c9871ab951e3f4b62966afd9bdffa99d245d46749 -->
+<!-- phil-dev source-sha256=8d494dfae4739442a859fa97fb2eb1bf2fc71e028ad07416d7bbb4ef16208ac8 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,29 @@
 Tous les changements notables de `tilttek/badges-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.4.0-alpha - 2026-12-29
+
+**À la mise à niveau** : sur MySQL et MariaDB, exécutez la migration que le prochain `doctrine:migrations:diff` écrit,
+qui amène les identifiants et les codes à `utf8mb4_bin` et garde chaque ligne. Elle s'arrête si une table contient deux
+identifiants qui ne diffèrent que par des espaces finales. Voir [Mise à niveau depuis la
+0.3](doc/fr/database.md#mise-à-niveau-depuis-la-03). Sur PostgreSQL, il n'y a rien à exécuter.
+
+### Sécurité
+
+- Refuse `tilttek/activity-bundle` avant la 0.3.0-alpha quand il est installé, où MySQL et MariaDB prenaient pour un
+  seul deux membres dont les identifiants diffèrent par la casse ou les accents ; les versions antérieures ne sont plus
+  acceptées.
+- Sur MySQL et MariaDB, les badges, le profil et les consentements d'`ann` ne sont plus lus, remplacés, exportés ou
+  effacés comme ceux d'`Ann` ou d'`ánn`, dont une application autorisée par `ann` pouvait lire les badges : les tables
+  prenaient la collation par défaut du serveur, qui ignore la casse et les accents. `BadgesTables::configure()` prend la
+  plateforme de la connexion, que l'écouteur de schéma donne.
+- Sur MySQL et MariaDB, les badges, la progression, le profil et les consentements de `ann` ne sont plus lus, comptés,
+  exportés ni effacés comme ceux d'un membre dont l'identifiant ne diffère que par des espaces finales, que ces bases
+  ignorent : les longueurs sont comparées aussi. Une ligne dont la clé est déjà celle de l'autre est refusée avec
+  `IdentifierTaken`, et la sienne reste telle quelle. Une projection le journalise comme une erreur, saute l'attribution
+  et continue pour les autres ; corrigez l'un des deux identifiants, puis reconstruisez-la. Toute autre erreur l'arrête
+  encore.
 
 ## 0.3.4-alpha - 2026-12-26
 

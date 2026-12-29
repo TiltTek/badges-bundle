@@ -6,6 +6,27 @@ All notable changes to `tilttek/badges-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.4.0-alpha - 2026-12-29
+
+**When upgrading**: on MySQL and MariaDB, run the migration that the next `doctrine:migrations:diff` writes, which
+brings the identifiers and the codes to `utf8mb4_bin` and keeps every row. It stops if a table holds two identifiers
+that differ by final spaces only. See [Upgrading from 0.3](doc/database.md#upgrading-from-03). On PostgreSQL, there is
+nothing to run.
+
+### Security
+
+- Refuses `tilttek/activity-bundle` before 0.3.0-alpha when it is installed, where MySQL and MariaDB took two members
+  whose identifiers differ by case or accents for one; earlier versions are no longer accepted.
+- On MySQL and MariaDB, the badges, the profile and the consents of `ann` are no longer read, replaced, exported or
+  erased as those of `Ann` or `ánn`, whose badges an application allowed by `ann` could read: the tables took the
+  default collation of the server, which ignores case and accents. `BadgesTables::configure()` takes the platform of the
+  connection, which the schema listener gives.
+- On MySQL and MariaDB, the badges, the progress, the profile and the consents of `ann` are no longer read, counted,
+  exported or erased as those of a member whose identifier differs by final spaces only, which these databases ignore:
+  the lengths are compared too. A row whose key is already the other's is refused with `IdentifierTaken`, and theirs
+  stays as it is. A projection logs this as an error, skips the award and goes on for the others; correct one of the two
+  identifiers, then rebuild it. Any other error still stops it.
+
 ## 0.3.4-alpha - 2026-12-26
 
 ### Changed
