@@ -6,6 +6,52 @@ All notable changes to `tilttek/badges-bundle` will be documented in this file.
 
 Updates should follow the [Keep a CHANGELOG](https://keepachangelog.com/) principles.
 
+## 0.5.0-alpha - 2027-01-01
+
+**When upgrading**: run the migration that the next `doctrine:migrations:diff` writes, which adds a column to
+`tilttek_badges_contribution` and keeps every row: see [Upgrading from 0.4](doc/database.md#upgrading-from-04). Register
+the service that a badge with `limit`, `price`, `requestable` or `nominable` needs, or remove the setting, before
+deploying: the container no longer compiles without it. See [Configuration](doc/configuration.md#badges). If the code of
+a badge in the configuration holds a dash, its awards were kept under the code with an underscore: rename it in the
+column `badge` of `tilttek_badges_award` and `tilttek_badges_contribution`, and in the lists of
+`tilttek_badges_profile`, or write the underscore in the configuration.
+
+### Security
+
+- Refuses `tilttek/activity-bundle` before 0.3.1-alpha when it is installed, whose export of a member could miss their
+  latest entries; earlier versions are no longer accepted.
+- A member's requests and nominations leave with their account: when the application registers a
+  `Tilttek\Badges\Contract\ClaimStore`, the export lists them, without naming anyone else, and the erasure deletes
+  them and takes the member's name out of the decisions they made.
+- The export of a member lists the contributions of their activity to the badges, those they have not earned yet
+  included, with the code of a hidden badge: the erasure deleted them and the export did not show them.
+- The profile is locked while a member changes what they show: a badge hidden in one tab no longer comes back from
+  another.
+
+### Added
+
+- The `distinct` criterion of `tilttek/badges` 0.5, whose marks the column `mark` keeps.
+- Badges handed out by a QR code at an event: one code per badge, accepted between the dates of its `scan` setting, once
+  per member. A visitor creates their account and receives the badge they scanned. Codes that give nothing all have the
+  same answer, and are limited. Off by default, under `scan_codes`. See
+  [Badges handed out by a QR code](doc/scan-codes.md).
+
+### Changed
+
+- Requires `tilttek/badges` 0.5, the minor version its main branch opens, and no earlier one.
+- The development requirements accept `tilttek/activity` 0.2, the minor version its main branch opens, as well as
+  0.1.
+
+### Fixed
+
+- The code of a badge with a dash, `met-2027`, is kept as the configuration writes it: it became `met_2027`.
+- The settings `limit`, `price`, `requestable` and `nominable` of a badge are refused when the container is compiled if
+  the service they need is missing: they were accepted and did nothing, and a badge with a `limit` went to no one.
+  `Team` and `Holders` now reach the badges when the application registers them.
+- In the overview, each progress bar bears the name of its badge for a screen reader, and a badge earned says so in
+  words, in English and in French, no longer by a class or "×2" alone.
+- The export of a member says when they allowed each application, under `grants`.
+
 ## 0.4.0-alpha - 2026-12-29
 
 **When upgrading**: on MySQL and MariaDB, run the migration that the next `doctrine:migrations:diff` writes, which

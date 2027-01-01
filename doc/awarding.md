@@ -17,7 +17,8 @@ revocable badge, `BadgeRevoked`. Both carry the `Award` and the `Badge`.
 An event is dispatched at least once: when a listener fails, the award keeps its notice due, and the event is
 dispatched again when the projection is handed the entry again — the request repeated, or the next catch-up —, before
 the member's next activity, or through `BadgeProjection::deliver($member)`. A listener must therefore be idempotent: it
-recognises an award by its badge, member and number.
+recognises an award by its member and `Award::occurrence()`. A badge lost and earned again keeps its number, and has
+another occurrence.
 
 ```php
 #[AsEventListener]
@@ -30,13 +31,33 @@ final readonly class CongratulateMember
 }
 ```
 
-An award made by hand dispatches nothing: the application that makes it knows.
+`BadgeAwarded` is also dispatched for a badge received [by its QR code](scan-codes.md).
+
+## By hand
+
+The team awards any badge with `Badges::award()`, or with [the command](commands.md): whatever its criterion, and
+whatever the dates of its code. The reason is kept as the cause of the award, which the member's export shows. Who may do
+it is the application's to check:
+
+```php
+#[IsGranted('ROLE_ADMIN')]
+public function award(ResourceReference $member, string $badge, string $reason): void
+{
+    $this->badges->award($member, $badge, $reason); // after the form and its CSRF token are checked
+}
+```
+
+A badge that is not repeatable and is already held is not awarded again. `Badges::revoke()` withdraws an award made by
+hand. An award made by hand dispatches nothing: the application that makes it knows.
 
 ## Rebuilds
 
 When a badge's criterion changes, rebuild the projection with `tilttek/activity-bundle`'s command over the period that
 changed: the contributions and the awards derived from it are forgotten and the journal replayed. Awards earned again
 dispatch no event; awards made by hand are kept.
+
+The notices wait for the end of the replay: only the awards that are new are told. A rebuild stopped and taken up by
+another process may tell some again.
 
 ## Measures
 

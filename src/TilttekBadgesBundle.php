@@ -9,10 +9,13 @@ use Phil\PrivacyBundle\Application\Contract\PersonalDataEraser;
 use Phil\PrivacyBundle\PhilPrivacyBundle;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\Kernel\AbstractBundle;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Reference;
+use Tilttek\Badges\Contract\ClaimStore;
 use Tilttek\BadgesBundle\Infrastructure\DependencyInjection\BadgesServices;
+use Tilttek\BadgesBundle\Infrastructure\DependencyInjection\RequiredServicesPass;
 use Tilttek\BadgesBundle\Infrastructure\Privacy\BadgesPrivacy;
 
 /**
@@ -31,7 +34,8 @@ use Tilttek\BadgesBundle\Infrastructure\Privacy\BadgesPrivacy;
  * The configuration says where the badges are kept — a Doctrine DBAL connection, or memory for tests —, the badges and
  * their criteria, the timezone their days are counted in, the name of the projection that `tilttek/activity-bundle`
  * catches up, the size of a showcase, the translation domain of the badges' texts, the identifier of a badge in its
- * Open Badges credentials — whose issuer and key are `phil/open-badges-bundle`'s —, and under which kind a data
+ * Open Badges credentials — whose issuer and key are `phil/open-badges-bundle`'s —, the codes of the badges handed out
+ * in person, and under which kind a data
  * subject is a member.
  */
 final class TilttekBadgesBundle extends AbstractBundle
@@ -60,8 +64,9 @@ final class TilttekBadgesBundle extends AbstractBundle
                     ->defaultValue('UTC')
                 ->end()
                 ->arrayNode('badges')
-                    ->info('The badges by code: name, description, image, repeatable, hidden, revocable, tier {series, rank}, and the criterion — count, total, first, streak, measure, manual, all or at_least.')
+                    ->info('The badges by code: name, description, image, repeatable, hidden, revocable, archived, draft, set, limit, price, requestable, nominable, scan {since, until, revision}, tier {series, rank}, and the criterion — count, distinct, total, first, streak, measure, manual, all or at_least.')
                     ->useAttributeAsKey('code')
+                    ->normalizeKeys(false)
                     ->variablePrototype()->end()
                 ->end()
                 ->scalarNode('projection')
@@ -94,6 +99,33 @@ final class TilttekBadgesBundle extends AbstractBundle
                         ->end()
                     ->end()
                 ->end()
+                ->arrayNode('scan_codes')
+                    ->info('The badges handed out in person by a QR code: those of the configuration with "scan".')
+                    ->canBeEnabled()
+                    ->children()
+                        ->scalarNode('key')
+                            ->info('The key the codes are made with, at least 32 bytes, from a secret: changing it replaces every code.')
+                            ->defaultNull()
+                        ->end()
+                        ->scalarNode('sign_in_route')
+                            ->info('The route, without parameters, where a visitor signs in or creates their account to receive the badge.')
+                            ->defaultNull()
+                        ->end()
+                        ->scalarNode('layout')
+                            ->info('The template the screen extends; it fills its blocks "title" and "body".')
+                            ->cannotBeEmpty()
+                            ->defaultValue('base.html.twig')
+                        ->end()
+                        ->arrayNode('attempts')
+                            ->info('How many codes that give nothing a member, or the address of a visitor, tries in a window of time.')
+                            ->addDefaultsIfNotSet()
+                            ->children()
+                                ->integerNode('limit')->min(1)->defaultValue(20)->end()
+                                ->integerNode('seconds')->min(1)->defaultValue(600)->end()
+                            ->end()
+                        ->end()
+                    ->end()
+                ->end()
                 ->arrayNode('privacy')
                     ->addDefaultsIfNotSet()
                     ->children()
@@ -108,6 +140,12 @@ final class TilttekBadgesBundle extends AbstractBundle
     }
 
     #[Override]
+    public function build(ContainerBuilder $container): void
+    {
+        $container->addCompilerPass(new RequiredServicesPass());
+    }
+
+    #[Override]
     public function prependExtension(ContainerConfigurator $container, ContainerBuilder $builder): void
     {
         $builder->setParameter(BadgesServices::OPEN_BADGES_PARAMETER, $builder->hasExtension('phil_open_badges'));
@@ -119,13 +157,13 @@ final class TilttekBadgesBundle extends AbstractBundle
     #[Override]
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
-        /** @var array{store: string, connection: string, timezone: string, badges: array<string, array<string, mixed>>, projection: string, showcase_size: int, max_awards_per_activity: int, translation_domain: string, open_badges: array{enabled: bool, achievement_url: ?string}, privacy: array{member_kind: string}} $config */
+        /** @var array{store: string, connection: string, timezone: string, badges: array<string, array<string, mixed>>, projection: string, showcase_size: int, max_awards_per_activity: int, translation_domain: string, open_badges: array{enabled: bool, achievement_url: ?string}, scan_codes: array{enabled: bool, key: ?string, sign_in_route: ?string, layout: string, attempts: array{limit: int, seconds: int}}, privacy: array{member_kind: string}} $config */
         BadgesServices::register($builder, $config);
 
         // The privacy module, when `phil/privacy-bundle` is installed: a member's badges leave with their account.
         if (interface_exists(PersonalDataEraser::class)) {
             $builder->register(BadgesPrivacy::class, BadgesPrivacy::class)
-                ->setArguments([new Reference(BadgesServices::BADGES), $config['privacy']['member_kind']])
+                ->setArguments([new Reference(BadgesServices::BADGES), $config['privacy']['member_kind'], new Reference(ClaimStore::class, ContainerInterface::NULL_ON_INVALID_REFERENCE)])
                 ->addTag(PhilPrivacyBundle::EXPORTER_TAG)
                 ->addTag(PhilPrivacyBundle::ERASER_TAG);
         }

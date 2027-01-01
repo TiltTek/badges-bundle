@@ -1,4 +1,4 @@
-<!-- phil-dev source-sha256=8d494dfae4739442a859fa97fb2eb1bf2fc71e028ad07416d7bbb4ef16208ac8 -->
+<!-- phil-dev source-sha256=9f0ad9ff1b76a96962aaeaac1349e53ae0f327bb083e8dd6bfde0a1798a6cef6 -->
 # Journal des modifications
 
 [English](CHANGELOG.md)
@@ -6,6 +6,54 @@
 Tous les changements notables de `tilttek/badges-bundle` sont consignés dans ce fichier.
 
 Les mises à jour suivent les principes de [Keep a CHANGELOG](https://keepachangelog.com/).
+
+## 0.5.0-alpha - 2027-01-01
+
+**À la mise à niveau** : exécutez la migration que le prochain `doctrine:migrations:diff` écrit, qui ajoute une colonne
+à `tilttek_badges_contribution` et garde chaque ligne : voir [Mise à niveau depuis la
+0.4](doc/fr/database.md#mise-à-niveau-depuis-la-04). Enregistrez le service que demande un badge avec `limit`, `price`,
+`requestable` ou `nominable`, ou retirez le réglage, avant de déployer : sans lui, le conteneur ne se compile plus. Voir
+[Configuration](doc/fr/configuration.md#badges). Si le code d'un badge de la configuration contient un trait d'union, ses
+attributions étaient gardées sous le code avec un trait de soulignement : renommez-le dans la colonne `badge` de
+`tilttek_badges_award` et de `tilttek_badges_contribution`, et dans les listes de `tilttek_badges_profile`, ou écrivez le
+trait de soulignement dans la configuration.
+
+### Sécurité
+
+- Refuse `tilttek/activity-bundle` avant la 0.3.1-alpha quand il est installé, dont l'export d'un membre pouvait perdre
+  ses dernières entrées ; les versions antérieures ne sont plus acceptées.
+- Les demandes et les nominations d'un membre partent avec son compte : quand l'application enregistre un
+  `Tilttek\Badges\Contract\ClaimStore`, l'export les énumère, sans nommer personne d'autre, et l'effacement les
+  supprime et retire le nom du membre des décisions qu'il a prises.
+- L'export d'un membre énumère les contributions de son activité aux badges, y compris ceux qu'il n'a pas encore
+  obtenus, avec le code d'un badge caché : l'effacement les supprimait et l'export ne les montrait pas.
+- Le profil est verrouillé pendant qu'un membre change ce qu'il montre : un badge caché dans un onglet ne revient plus
+  par un autre.
+
+### Ajouté
+
+- Le critère `distinct` de `tilttek/badges` 0.5, dont la colonne `mark` garde les marques.
+- Des badges remis par code QR à un événement : un code par badge, accepté entre les dates de son réglage `scan`, une fois
+  par membre. Un visiteur crée son compte et reçoit le badge dont il a lu le code. Les codes qui ne donnent rien ont tous
+  la même réponse, et sont limités. Désactivé au départ, sous `scan_codes`. Voir
+  [Des badges remis par code QR](doc/fr/scan-codes.md).
+
+### Modifié
+
+- Exige `tilttek/badges` 0.5, la version mineure qu'ouvre sa branche principale, et aucune plus ancienne.
+- Les dépendances de développement acceptent `tilttek/activity` 0.2, la version mineure qu'ouvre sa branche
+  principale, ainsi que 0.1.
+
+### Corrigé
+
+- Le code d'un badge avec un trait d'union, `met-2027`, est gardé tel que l'écrit la configuration : il devenait
+  `met_2027`.
+- Les réglages `limit`, `price`, `requestable` et `nominable` d'un badge sont refusés à la compilation du conteneur quand
+  il manque le service qu'ils demandent : ils étaient acceptés sans effet, et un badge avec `limit` n'allait à personne.
+  `Team` et `Holders` arrivent maintenant aux badges quand l'application les enregistre.
+- Dans la vue d'ensemble, chaque barre de progression porte le nom de son badge pour un lecteur d'écran, et un badge
+  obtenu le dit en mots, en anglais et en français, et non plus seulement par une classe ou « ×2 ».
+- L'export d'un membre dit quand il a autorisé chaque application, sous `grants`.
 
 ## 0.4.0-alpha - 2026-12-29
 

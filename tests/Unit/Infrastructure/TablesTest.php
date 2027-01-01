@@ -19,6 +19,7 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\Event\GenerateSchemaEventArgs;
+use LogicException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -37,10 +38,11 @@ final class TablesTest extends TestCase
         $schema = BadgesTables::configure(new Schema());
 
         $contributions = $schema->getTable(BadgesTables::CONTRIBUTIONS);
-        self::assertSame(['badge', 'path', 'activity', 'member', 'quantity', 'occurred_at'], array_map(static fn (Column $column): string => $column->getName(), $contributions->getColumns()));
+        self::assertSame(['badge', 'path', 'activity', 'member', 'quantity', 'occurred_at', 'mark'], array_map(static fn (Column $column): string => $column->getName(), $contributions->getColumns()));
         self::assertSame([64, 64, 255, 320], [$contributions->getColumn('badge')->getLength(), $contributions->getColumn('path')->getLength(), $contributions->getColumn('activity')->getLength(), $contributions->getColumn('member')->getLength()]);
         self::assertSame(['tilttek_badges_contribution_member', 'tilttek_badges_contribution_activity', 'tilttek_badges_contribution_occurred', 'primary'], array_map(static fn (Index $index): string => $index->getObjectName()->toString(), array_values($contributions->getIndexes())));
-        self::assertSame(320, $contributions->getColumn('member')->getLength());
+        self::assertSame(64, $contributions->getColumn('mark')->getLength());
+        self::assertFalse($contributions->getColumn('mark')->getNotnull());
         $key = $contributions->getPrimaryKeyConstraint();
         self::assertNotNull($key);
         self::assertSame(['badge', 'path', 'activity'], array_map(static fn (UnqualifiedName $name): string => $name->toString(), $key->getColumnNames()));
@@ -90,6 +92,17 @@ final class TablesTest extends TestCase
         self::assertSame('INSERT IGNORE INTO t (a) VALUES (?)', Rows::ignoring(new MariaDBPlatform(), 'INTO t (a) VALUES (?)', 'a'));
         self::assertSame('INSERT OR IGNORE INTO t (a) VALUES (?)', Rows::ignoring(new SQLitePlatform(), 'INTO t (a) VALUES (?)', 'a'));
         self::assertSame('INSERT INTO t (a) VALUES (?)', Rows::ignoring(new OraclePlatform(), 'INTO t (a) VALUES (?)', 'a'));
+    }
+
+    public function testTheInsertionThatTakesARowLocksItOnEachPlatform(): void
+    {
+        self::assertSame('INSERT INTO t (a, b) VALUES (?, ?) ON CONFLICT (a) DO UPDATE SET b = t.b', Rows::taking(new PostgreSQLPlatform(), 't (a, b) VALUES (?, ?)', 'a', 't', 'b'));
+        self::assertSame('INSERT INTO t (a, b) VALUES (?, ?) ON DUPLICATE KEY UPDATE b = b', Rows::taking(new MySQLPlatform(), 't (a, b) VALUES (?, ?)', 'a', 't', 'b'));
+        self::assertSame('INSERT INTO t (a, b) VALUES (?, ?) ON DUPLICATE KEY UPDATE b = b', Rows::taking(new MariaDBPlatform(), 't (a, b) VALUES (?, ?)', 'a', 't', 'b'));
+        self::assertSame('INSERT INTO t (a, b) VALUES (?, ?) ON CONFLICT (a) DO UPDATE SET b = t.b', Rows::taking(new SQLitePlatform(), 't (a, b) VALUES (?, ?)', 'a', 't', 'b'));
+
+        $this->expectExceptionObject(new LogicException('A row is locked on MySQL, MariaDB, PostgreSQL and SQLite only: give the badges a store of your own.'));
+        Rows::taking(new OraclePlatform(), 't (a, b) VALUES (?, ?)', 'a', 't', 'b');
     }
 
     public function testTheValuesOfARow(): void
